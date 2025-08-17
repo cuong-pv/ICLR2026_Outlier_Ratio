@@ -1,0 +1,198 @@
+\documentclass{article}
+
+
+% if you need to pass options to natbib, use, e.g.:
+\PassOptionsToPackage{numbers, compress}{natbib}
+% before loading neurips_2023
+
+
+% ready for submission
+%\bibliographystyle{stylename}
+%\PassOptionsToPackage{options}{natbib}
+
+\usepackage{neurips_2025}
+%\usepackage[nonatbib]{neurips_2023}
+% to compile a preprint version, e.g., for submission to arXiv, add add the
+% [preprint] option:
+%   \usepackage[preprint]{neurips_2023}
+% to compile a camera-ready version, add the [final] option, e.g.:
+%     \usepackage[final]{neurips_2023}
+% to avoid loading the natbib package, add option nonatbib:
+%    \usepackage[nonatbib]{neurips_2023}
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage[dvipsnames]{xcolor}         % colors
+
+%%%%% add package %%%%%%
+\usepackage{amsmath}
+\usepackage{arydshln}
+
+\usepackage{wrapfig,lipsum}
+\usepackage{subfig}
+\usepackage{caption}
+\usepackage{listings}
+\usepackage{algorithm}
+\usepackage{algpseudocodex}
+\usepackage{amsmath}
+\usepackage[normalem]{ulem}
+\usepackage{nicefrac}
+% \usepackage{algorithmic}
+\usepackage{import}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage[export]{adjustbox}
+
+% \usepackage{algpseudocodex}
+% \usepackage{physics}
+% \usepackage{dirtytalk}
+% \usepackage[T1]{fontenc}
+% \usepackage{tgbonum}
+\usepackage[capitalize]{cleveref}
+
+\usepackage[normalem]{ulem}
+\newcommand{\cnguyen}[1]{\textcolor{ForestGreen}{\textbf{CNguyen:} #1}}
+\newcommand{\cpham}[1]{\textcolor{BrickRed}{\textbf{CPham:} #1}}
+\newcommand{\toan}[1]{\textcolor{BurntOrange}{\textbf{Toan:} #1}}
+\newcommand{\gustavo}[1]{\textcolor{Cyan}{\textbf{Gustavo:} #1}}
+%\usepackage{algpseudocode}
+\newcommand{\blue}[1]{\textcolor{blue}{#1}}
+
+\renewcommand{\arraystretch}{1.2}
+
+
+\DeclareMathOperator*{\argminA}{arg\,min} % Jan Hlavacek
+
+%\title{Explicit Diversity in Parameter Space for Mutual Learning in Bayesian Neural Networks}
+
+%\title{Bayesian Neural Networks via Mutual Learning}
+\title{Post-training Quantization for Large Language Models}
+
+% The \author macro works with any number of authors. There are two commands
+% used to separate the names and addresses of multiple authors: \And and \AND.
+%
+% Using \And between authors leaves it to LaTeX to determine where to break the
+% lines. Using \AND forces a line break at that point. So, if LaTeX puts 3 of 4
+% authors names on the first line, and the last on the second line, try using
+% \AND instead of \And before the third author name.
+
+
+\author{%
+  David S.~Hippocampus\thanks{Use footnote for providing further information
+    about author (webpage, alternative address)---\emph{not} for acknowledging
+    funding agencies.} \\
+  Department of Computer Science\\
+  Cranberry-Lemon University\\
+  Pittsburgh, PA 15213 \\
+  \texttt{hippo@cs.cranberry-lemon.edu} \\
+  % examples of more authors
+  % \And
+  % Coauthor \\
+  % Affiliation \\
+  % Address \\
+  % \texttt{email} \\
+  % \AND
+  % Coauthor \\
+  % Affiliation \\
+  % Address \\
+  % \texttt{email} \\
+  % \And
+  % Coauthor \\
+  % Affiliation \\
+  % Address \\
+  % \texttt{email} \\
+  % \And
+  % Coauthor \\
+  % Affiliation \\
+  % Address \\
+  % \texttt{email} \\
+}
+
+\input{tex/math_def}
+
+
+\begin{document}
+
+
+\maketitle
+
+
+
+%\input{tex/abstract}
+%%%%%%%%%%%%%%%%%introduction part%%%%%%%%
+%\input{tex/introduction}
+% \section{Note meeting}
+% We propose a novel approach that accurately identifies the optimal mix percentages of important parameters for each layer individually, demonstrating that layer-specific ratios significantly outperform uniform ratios across the model.
+
+% We introduce a two-part weight separation strategy that applies specialized quantization techniques to each segment: Adarounding for sensitive parameters in the Important part and LoRA-AdaRound for the Less Important part, proving that low-rank approximation is sufficient for less critical parameters.
+ 
+% Show the performance using optimal ratio fractions better than uniform fractions
+
+% CherryQ is not hardware-friendly
+
+
+% Current tasks: try to make LoRa-Adarounding work and start writing the paper.
+
+\section{Summary}
+Post-training quantization for LLM. 
+
+Many studies ~\cite{wei2023outlier,shao2023omniquant} have highlighted the presence of significant outliers in LLMs. These outliers pose substantial challenges for quantization, as they force a large number of normal values to be represented with a limited number of bits, which leads to large quantization errors and accuracy degradation. Therefore, a multitude of algorithms have emerged in recent years, aiming to mitigate the issue of outliers in LLMs.
+
+Approaches to deal with outliers in LLM.
+\begin{itemize}
+  \item Equivalent transformation: SmoothQuant \cite{xiao2023smoothquant}, OmniQuant \cite{shao2023omniquant}, AffineQuant 
+  \item Compensation: GPTQ~\cite{frantar2022gptq}
+  \item Mixed-precision: represent a small number of outlier values in higher precision and other values in lower precision separately. SpQR~\cite{dettmers2023spqr}, SqueezeLLM~\cite{kim2023squeezellm}, CherryQ~\cite{cui2024cherry} 
+\end{itemize}
+
+\subsection{Equivalent Transformation}
+Most equivalent transformation methods alleviate the impact of outliers on quantization by making the outliers in weights or activations more symmetrical and smooth, which can be formulated as follows:
+\begin{equation}
+\label{eq:eqtrans}
+    \begin{aligned}
+        \textbf{Y}&=\textbf{X}\textbf{W}+\textbf{B}\\
+        &=[(\textbf{X}-\Delta)\cdot\textbf{M}^{-1}]\cdot[\textbf{M}\cdot\textbf{W}]+(\textbf{B}+\Delta \cdot \textbf{W}),
+    \end{aligned}
+\end{equation}
+where $\Delta$ is a shifting factor used to make the distribution of outliers in the input symmetrical, and $\textbf{M}$ is a matrix used to make the distribution smoother. By adopting the aforementioned equivalent transformation, many existing quantization methods have achieved state-of-the-art (SOTA) performance under various quantization settings and scenarios. 
+
+Based on the implementation, equivalent transformation can be further subdivided into three types: shifting transformation~\cite{shao2023omniquant}, scaling transformation, and rotation transformation. 
+\subsection{Mixed-precision}
+The presence of outliers is widely found in the activations and weights of large language models, which poses a significant challenge for quantization. Consequently, the motivation of numerous mixed-precision methods for LLMs is to represent a small number of outlier values in higher precision and other values in lower precision separately. 
+SpQR~\citep{dettmers2023spqr} was the first to demonstrate that outliers also exist in weights. It identifies and isolates these outlier weights based on their sensitivity, saving them as a highly sparse, higher-precision matrix. SqueezeLLM~\citep{kim2023squeezellm} adopts non-uniform quantization for non-salient weights, which achieves near-lossless performance. Similarly, CherryQ~\citep{cui2024cherry} defines heterogeneity to identify the critical cherry parameters. However, CherryQ employs a same ratio for all the cherry parameters, which may not be optimal for all the layers in LLM. To address this issue, we propose a mixed-ratio outlier suppression method, which adaptively adjusts the quantization ratio for each cherry parameter in each layer of LLM.
+
+\subsection{AdaRound for Post-training Quantization for LLM}
+
+AdaRound have shown their advance in PTQ for LLMs. 
+However, the method require a number of learnable parameters equal to the number of parameter of models. This is not feasible for large language models that have billion of parameters. Therefore, reducing the number of learnable parameters in AdaRound is crucial for its application in large language models. Currently, CBQ utilize LoRA to decompose the learnable matrix to two smaller matrices, which reduce the number of learnable parameters to $2 \times \text{number of blocks}$. However, they use predefined rank for the decomposition, which may not be optimal for all the layers in LLM. Each layer in LLM may have different sensitivity and quality, which require different rank for the decomposition.
+To address this issue, we propose a mixed-rank decomposition method, which adaptively adjusts the rank for each layer when apply AdaRound for PTQ in LLM.
+
+\subsection{Generalization in LLM}
+Recently, several studies have observed that a well-trained deep NN exhibits HT spectra in its weight matrices. Many papers focus on investigating the cause of the emergence of HT, and they have attributed HT spectra (or limiting HT distributions of weights) to strong correlation in weight elements, feature learning~\cite{wang2024spectral,kothapalli2024crafting}, the Kesten–Goldie mechanism~\cite{hodgkinson2021multiplicative, gurbuzbalaban2021heavy}, $\alpha$-stable Lévy process~\cite{gurbuzbalaban2021heavy, simsekli2020hausdorff}, and the maximum-entropy principle~\cite{xie2024overlooked}.
+
+More importantly, several studies have shown that the heavytailness of the weight spectra is strongly correlated with the quality of neural networks. For example, \cite{martin2021implicit} proposed HT-SR theory, demonstrating that the degree of HT in the ESD of each layer can be used to predict model quality: the heavier the tail of the ESD, the better the quality of the model. In addition, \cite{simsekli2020hausdorff, hodgkinson2022generalization, wang2024near} proved generalization bounds dependent on the HT distributions in either model weights or the ESDs of the weight matrices, which are validated through extensive experiments.
+
+% Motivated by these studies, some efforts have begun to leverage the degree of HT for model training~\cite{zhou2024temperature,li2024owlore,Qing2024alphaexpert}, model selection~\citep{agrawal2022alpha,yang2023test}, and model compression~\cite{barsbey2021heavy,lu2024alpha}, as well as to enhance model robustness~\cite{nassar20201}.
+
+
+
+To that end, we can leverage the HT-SR theory to measure the quality of each layer in LLM, and then reduce the effect of outlier depending on the quality of each layer. 
+
+
+Since each layer in an LLM exhibits unique characteristics, we can assign the most suitable type of transformation to each layer, aligning with the principles of HT-SR theory.
+
+
+\section{Formulation}
+\small
+%\bibliographystyle{abbrvnat}
+\bibliographystyle{ieee_fullname}
+\bibliography{egbib}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+\end{document}

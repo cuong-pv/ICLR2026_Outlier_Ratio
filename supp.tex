@@ -1,0 +1,268 @@
+\documentclass{article} % For LaTeX2e
+\usepackage{iclr2026_conference,times}
+%\usepackage[nonatbib]{neurips_2023}
+% to compile a preprint version, e.g., for submission to arXiv, add add the
+% [preprint] option:
+%   \usepackage[preprint]{neurips_2023}
+% to compile a camera-ready version, add the [final] option, e.g.:
+%     \usepackage[final]{neurips_2023}
+% to avoid loading the natbib package, add option nonatbib:
+%    \usepackage[nonatbib]{neurips_2023}
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage[dvipsnames]{xcolor}         % colors
+
+%%%%% add package %%%%%%
+\usepackage{amsmath}
+\usepackage{arydshln}
+\usepackage{subcaption}
+\usepackage{wrapfig,lipsum}
+%\usepackage{subfig}
+\usepackage{caption}
+\usepackage{listings}
+\usepackage{algorithm}
+\usepackage{algpseudocodex}
+\usepackage{amsmath}
+\usepackage[normalem]{ulem}
+\usepackage{nicefrac}
+% \usepackage{algorithmic}
+\usepackage{import}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage[export]{adjustbox}
+\usepackage{xcolor}  
+
+%\usepackage{subfigure}
+
+
+% \usepackage{algpseudocodex}
+% \usepackage{physics}
+% \usepackage{dirtytalk}
+% \usepackage[T1]{fontenc}
+% \usepackage{tgbonum}
+\usepackage[capitalize]{cleveref}
+
+\usepackage[normalem]{ulem}
+\newcommand{\cnguyen}[1]{\textcolor{ForestGreen}{\textbf{CNguyen:} #1}}
+\newcommand{\cpham}[1]{\textcolor{BrickRed}{\textbf{CPham:} #1}}
+\newcommand{\toan}[1]{\textcolor{BurntOrange}{\textbf{Toan:} #1}}
+\newcommand{\gustavo}[1]{\textcolor{Cyan}{\textbf{Gustavo:} #1}}
+%\usepackage{algpseudocode}
+\newcommand{\blue}[1]{\textcolor{blue}{#1}}
+
+\renewcommand{\arraystretch}{1.2}
+
+
+\DeclareMathOperator*{\argminA}{arg\,min} % Jan Hlavacek
+
+%\title{Explicit Diversity in Parameter Space for Mutual Learning in Bayesian Neural Networks}
+
+%\title{Bayesian Neural Networks via Mutual Learning}
+\title{Optimizing Ratio of High Impact Parameters for Efficient Post-Training Quantization for \\ Large Language Models \\
+\vspace{0.5em}Supplementary Materials \\\vspace{1.0em}}
+
+
+\author{%
+  David S.~Hippocampus\thanks{Use footnote for providing further information
+    about author (webpage, alternative address)---\emph{not} for acknowledging
+    funding agencies.} \\
+  Department of Computer Science\\
+  Cranberry-Lemon University\\
+  Pittsburgh, PA 15213 \\
+  \texttt{hippo@cs.cranberry-lemon.edu} \\
+}
+
+\input{tex/math_def}
+
+%\usepackage{subfigure
+\usepackage{listings}
+\setcounter{table}{0}
+\setcounter{section}{0}
+\setcounter{figure}{0}
+\captionsetup{aboveskip=2pt, belowskip=2pt}
+
+\renewcommand{\thetable}{A.\arabic{table}}
+\renewcommand{\thesection}{\textbf{A.\arabic{section}}}
+\renewcommand{\thefigure}{A.\arabic{figure}}
+
+\begin{document}
+
+
+\maketitle
+
+
+%%%%%%%%%%%%%%%%%%%%%%
+\section{Limitation}
+%%%%%%%%%%%%%%%%%%%%%
+%Even though our proposed approach improves the performance over existing methods, it currently assigns a fixed bit-width to high-impact parameters under a given resource constraint. Future work could focus on dynamically setting the bit-width for these parameters to further enhance performance
+While the proposed method improves performance over existing approaches, it relies on manually assigning predetermined high bit-widths to parameters identified as high-impact. This manual configuration may not yield optimal results under a given resource constraint. Future work could focus on dynamically setting the bit-width for these high-impact parameters during training, enabling more efficient and adaptive quantization strategies.
+
+
+
+% A constraint of our framework is the relatively long search time required to determine optimal
+% task-specific configurations. This extended duration is necessary to ensure the best fine-tuning setup
+% for each task. We recognize this as a current limitation and are actively working on improving the
+% efficiency of our search algorithm
+
+\section{Complexity}
+Regarding time complexity, our framework is designed for efficiency by limiting inter-layer dependency analysis to layers within the same block (see Algorithm 1). For a network with $\mathcal{B}$ blocks, each containing $L_{b}$ layers, the method performs only $\frac{L_{b}(L_{b}-1)}{2}$ validation evaluations per block. As a result, the overall time complexity is $O(\mathcal{B}L_{b}(L_{b}-1))$, which scales linearly with the number of blocks. This block-wise design ensures that the method remains highly efficient and practical, particularly for large-scale networks composed of many small blocks.
+
+%\section{Implementation details}
+
+\section{More experimental results}
+
+\begin{table}[!h]
+    \centering
+    \caption{Perplexity ($\downarrow$) of \emph{3-bit} quantization on LLaMA-1-7B model.}
+    \label{tab:comparisons_with_mix}
+    \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Models} & \textbf{Method} & \textbf{Avg. bit} & \textbf{Wiki2} & \textbf{C4} \\
+    \midrule
+    \multirow{5}{*}{LLaMa-1-7B} & -- & 16.00 & 5.68 & 7.08 \\
+    & SqueezeLLM & 3.05 & 6.20 & 7.67 \\
+    & SqueezeLLM & 3.24 & 6.13 & 7.56 \\
+    & SpQR & 3.24 & 6.01 & 7.45 \\
+    & OmniQuant & 3.15 & 6.15 & 7.75 \\
+    & Ours & 3.24 & \textbf{5.89} & \textbf{7.35} \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+
+
+We conduct experiments using the LLaMA-1-7B model and compare it with other quantization methods.
+SpQR~\citep{dettmers2023spqr} and  SqueezeLLM~\citep{kim2023squeezellm} employ mixed-precision quantization to preserve high-impact weights. Additionally, it introduces non-uniform quantization, allocating more bits to the most high-impact parameters. 
+As shown in Table~\ref{tab:comparisons_with_mix}, we can find that given the same resource constraint, our approach yields better performance than SpQR and SqueezeLLM.
+
+\section{More ablation studies}
+
+
+\begin{table}[h]
+    % \setstretch{0.7}
+    \setlength{\tabcolsep}{7pt}
+    \small
+    \centering
+    \caption{The perplexity of quantized LLaMa2-7B models for different high-impact parameter bit-widths.}
+    \label{tab:ablation}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{c|cc|ccc}
+        \hline
+       \textbf{Methods} &  \textbf{Bit-width} & \textbf{Higher bit-width $b^H$} & \textbf{Avg. bit} & \textbf{Wikitext2 (PPL $\downarrow$)} & \textbf{C4 (PPL $\downarrow$)}  \\
+        \hline
+        OmniQuant & \multirow{4}{*}{W2A16} & - & 2.0 & 37.37 & 90.64 \\
+        \multirow{3}{*}{Ours}  &   & 16 & 2.2 & 15.39 & 26.93 \\
+
+         & & 4  & 2.2 & 11.05 & 15.14 \\
+
+         & & 3 & 2.2 & \textbf{9.40} & \textbf{14.64} \\
+        \hline
+        OmniQuant & \multirow{4}{*}{W2A16g128} & - & 2.0 & 11.06 & 15.02 \\
+        \multirow{3}{*}{Ours}  &   & 16 & 2.25 & 10.05 & 13.51 \\
+
+         & & 4  & 2.25 & 8.90 & 11.98  \\
+
+         & & 3 & 2.25 & \textbf{8.13} & \textbf{11.46} \\
+         \hline
+         OmniQuant & \multirow{4}{*}{W2A16g64} & - & 2.0 & 9.62 & 12.72 \\
+         \multirow{3}{*}{Ours}  &   & 16 & 2.3 & 9.12 & 11.92\\
+ 
+          & & 4  & 2.3 & 8.25 & 11.01 \\
+ 
+          & & 3 & 2.3 & \textbf{7.77} & \textbf{10.82} \\
+        \hline
+        OmniQuant & \multirow{3}{*}{W3A16} & - & 3.0 & 6.58 & 8.65 \\
+        \multirow{2}{*}{Ours}  &   & 16 & 3.13 & 6.26 & 8.16 \\
+
+         & & 4  & 3.13 & \textbf{6.03} & \textbf{7.84} \\
+
+        \hline
+        OmniQuant & \multirow{3}{*}{W3A16g128} & - & 3.0 &6.03 & 7.75\\
+        \multirow{2}{*}{Ours}  &   & 16 & 3.25 & 6.03  & 7.71\\
+
+         & & 4  & 3.25 & \textbf{7.55} & \textbf{5.85}\\
+         \hline
+         OmniQuant & \multirow{3}{*}{W3A16g64} & - & 3.0 & 5.97 & 7.63\\
+         \multirow{2}{*}{Ours}  &   & 16 & 3.3 & 5.93 & 7.57\\
+          & & 4  & 3.3 & \textbf{5.82} & \textbf{7.49} \\
+        \hline
+    \end{tabular}
+\end{table}
+\paragraph{Ablation study on the choice of bit-width for high-impact parameters given the same resource constraint.}
+Given the same resource constraint, we compare the performance of our approach with different bit-widths for high-impact parameters. As shown in Table~\ref{tab:ablation}, given the same resource constraint, when quantizing the model to 2-bit, setting the bit-width for high-impact parameters to 3 achieves better performance than setting it to 4. When quantizing the model to 3-bit, setting the bit-width for high-impact parameters to 4 achieves better performance than setting it to 16.
+
+
+
+\begin{table}[!ht]
+    \centering
+    \caption{Perplexity scores of LLaMA-2-7B models using different calibration datasets.}
+    \label{tab:ablation_data}
+    \begin{tabular}{ccccc}
+    \hline
+    \multirow{2}{*}{\textbf{Calibration Dataset}} & \multicolumn{2}{c}{\textbf{W2A16g128}} & 
+    \multicolumn{2}{c}{\textbf{W3A16g128}} \\ 
+    \cmidrule(l{2pt}r{2pt}){2-3}
+    \cmidrule(l{2pt}r{2pt}){4-5} 
+     &  \textbf{WikiText2} & \textbf{C4} & \textbf{WikiText2} & \textbf{C4}  \\
+    \hline
+    
+    WikiText2 &  \textbf{8.13} & 11.46 & \textbf{7.55} & 5.85 \\
+    C4 & 8.25 & \textbf{11.23} & 7.62 & \textbf{5.80} \\  
+    \hline
+    \end{tabular}
+\end{table}
+
+\textbf{Ablation study using different calibration datasets.} We perform experiments using different calibration datasets, including WikiText2 and C4, each consisting of 128 samples with 2048 tokens. As shown in Table~\ref{tab:ablation_data}, the variance in perplexity scores when quantized with WikiText2 and C4 is small.
+
+
+
+
+\section{More visualization}
+We visualize the distribution of average Fisher information across channel dimensions for selected layers in the LLaMA-2-7B model. As shown in Figure~\ref{fig:fisher_info}, the attention query projection layer at block 1 and mlp down projection layer at block 5 exhibit channels with significantly higher importance scores compared to others, while the overall ratio of high-impact parameters could be small.  In contrast, the key projection layer in block 2 and the value projection layer in block 5 may contain a higher ratio of high-impact parameters than the previously mentioned layers.
+\begin{figure}[t]
+    \vspace{-2ex}
+    \centering
+    \begin{subfigure}[t]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figure/Block_1_self_attn_q_proj.png}
+       % \caption{MLP Up Proj. (L1)}
+        \label{fig:mlp_up_proj}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figure/Block_2_self_attn_k_proj.png}
+     %   \caption{Key Proj. (L1)}
+        \label{fig:self_attn_k_proj}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figure/Block_5_self_attn_v_proj.png}
+        %\caption{Value Proj. (L1)}
+        \label{fig:self_attn_v_proj}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figure/Block_5_mlp_down_proj.png}
+        %\caption{Value Proj. (L1)}
+        \label{fig:mlp_down_proj}
+    \end{subfigure}
+    \caption{Distribution of average Fisher information across channel dimensions at several layers in the LLaMA-2-7B model. There is a significant difference in importance scores for each layer, indicating that impactful parameters are concentrated in a subset of channels. Additionally, the ratio of high-impact parameters differs across layers.}
+    \label{fig:fisher_info}
+\end{figure}
+
+
+
+\small
+\bibliography{iclr2026_conference}
+\bibliographystyle{iclr2026_conference}
+
+
+\end{document}

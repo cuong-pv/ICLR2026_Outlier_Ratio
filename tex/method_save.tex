@@ -1,0 +1,155 @@
+\section{Methods}
+
+In this section, we introduce the proposed cross-block quantization framework tailored to LLMs. As illustrated in Fig.~\ref{workflow}, CBQ firstly handles the outliers of weights and activations, and then jointly learns step sizes of weights and activations and weight-rounding matrices in a cross-block manner. CBQ reconstructs the output feature of the last block in each sliding window based on the corresponding supervision of the full-precision model.
+
+
+We first give a brief introduction to quantization, which aims to represent weights and activations of float model with lower bit-width for reducing the memory and computational cost. Given floating-point weights $W$ and activations $X$, the $k$-bit quantized and de-quantized processing of weights and activations can be represented as
+\begin{equation}
+\small
+\label{quant}
+\begin{aligned}
+Q(X)  = S_X \cdot \left \lfloor \frac{X}{S_X}  \right \rceil ; \ \ \   \ \ Q(W)  = S_W \cdot (\left \lfloor \frac{W}{S_W}  \right \rfloor + \Delta_W),
+\end{aligned}
+\end{equation}
+where $Q_{\cdot}(\cdot)$ is an uniform quantizer, $S_X$ and $S_W$ are the quantization step sizes of activations and weights. $\left \lfloor \cdot \right \rceil$ and $\left \lfloor \cdot \right \rfloor$ represent rounding to the nearest integer and rounding towards negative infinity, respectively. $\Delta_W$ denotes the quantization rounding matrix for weight, where each element belongs to $\{0,1\}$. For simplicity, we omit the offset and clipping operation in Eq.~\ref{quant}.
+ 
+\begin{figure}[!t]
+	\centering
+	\includegraphics[width=0.48\textwidth]{./figure/homologous_crop.pdf} %
+	\vspace{-8mm}
+	\caption{Diagram of the homologous reconstruction scheme. $\mathcal{L}_{homo\_rec}$ and $\mathcal{L}_{norm\_rec}$ represent the homologous reconstruction loss and the normal reconstruction loss, respectively.}
+	\label{homologous_crop}
+\end{figure}
+
+
+\subsection{Cross-block reconstruction}
+Most existing post-training quantization methods~\cite{Xiao_Lin_Seznec_Demouth_Han_2022, lin2023awq, wei2023outlier, Frantar_Ashkboos_Hoefler_Alistarh_2022} for LLMs conduct calibration in a layer-wise manner, optimizing the quantization step sizes of weights and inputs, respectively. OmniQuant~\cite{shao2023omniquant} adopts a learnable method in a block-wise manner but ignores the issue of accumulated errors across the entire model. Besides, previous quantization methods get the rounding values of weights based on the policy of rounding to the nearest integer value,  which is not the best for it not adapts to the data and the task loss~\cite{nagel2020up}. In this paper, we propose to jointly optimize the step sizes and weight rounding values ($S_X$, $S_W$ and  $\Delta_W$)  in a unified cross-block framework. For a large language model with $K$ transformer blocks, the objective for joint optimization of the quantization parameters within $k^{th}$ block is formulated as
+\begin{equation}
+\mathop{\arg\min}\limits_{S^k_X,S^k_W,\Delta^k_W} \mathbb{E}(T_k(W^k,X^k), T_k(Q(W^k),Q(X^k)),
+\end{equation}
+where $1\le k \le K$, $T(\cdot)$ is a transformer block, $W^k$ and $X^k$ are weights and activations within the $k^{th}$ block, respectively. $S_X^k$ and $S_W^k$ are quantization step sizes of activation and weight quantization in the block, respectively, which are learnable during optimization. And $\mathbb{E}(\cdot)$ represents the metric to evaluate the reconstruction errors between outputs of quantized block and full-precision block.
+
+\begin{figure*}[!t]
+	\centering
+	\includegraphics[width=\textwidth]{./figure/smooth_crop.pdf} %
+%	\caption{Outliers pre-processing for weights and activations. (a) The blue dashed line indicates the truncation threshold for weight outliers, and the deep blue line represents the reserved subset. (b) The light blue boxes depict activation outliers that undergo per-channel scaling, as highlighted.}
+	\caption{Outliers pre-processing for weights and activations. The red dashed line indicates the truncation threshold for weight outliers, and the deep blue line represents the reserved subset. The light blue boxes depict activation outliers that undergo per-channel scaling.}
+	\label{smooth}
+\end{figure*}
+
+
+
+
+
+
+
+
+
+
+\paragraph{Cross-block dependency.}
+While block-wise reconstruction is effective in saving computational memory, it only considers the local information within each block, neglecting the dependency across different blocks. The reconstruction error will accumulate as the stack of transformer blocks, incurring suboptimal solutions for quantization parameters To tackle this issue, we introduce a cross-block dependency (CBD) scheme using a sliding window approach. This scheme enables the simultaneous optimization of multiple blocks within the window. Furthermore, the two adjacent sliding windows have overlapping blocks, ensuring that the blocks between the windows are also interconnected. The CBD scheme enhances the connectivity and cooperation between blocks, enabling them to jointly contribute to the quantization process. This holistic optimization strategy leads to better overall performance and addresses the limitations of block-wise reconstruction in capturing cross-block dependencies.
+We formulate the optimization with the CBD scheme as
+\begin{equation}
+\mathop{\arg\min}\limits_{S_X^{i,k},S_W^{i,k},\Delta_W^{i,k}} \mathbb{E}(T_{i,k}(W^{i,k},X^{i,k}), T_{i,k}(Q(W^{i,k}),Q(X^{i,k})),
+\end{equation}
+where $1\le i \le k \le K$, $T_{i,k}$ represents the blocks from block $i$ to block $k$ within one sliding window, and the same applies to the symbols $S_X^{i,k}$, $S_W^{i,k}$ and $\Delta_W^{i,k}$.
+
+Although the CBD technique helps reduce the reconstruction difficulty, it is important to note that it cannot completely eliminate the accumulated errors and the optimization within each window remains local. To address this limitation and further enhance the reconstruction process while ensuring stability, we introduce an additional homologous reconstruction scheme, as illustrated in Fig.~\ref{homologous_crop}.
+In this scheme, we input the output of the previous block of the quantized model into the current block of the full-precision model. This generates an additional output that is homologous to the outputs of the quantized model. By minimizing the reconstruction errors between these two homologous outputs, CBD could help improve the overall accuracy and stability of the reconstruction process. Additionally, the optimization object is the average of the homologous reconstruction error $\mathcal{L}_{homo\_rec}$ and the normal reconstruction error $\mathcal{L}_{norm\_rec}$: 
+\begin{equation}
+\begin{aligned}
+\mathcal{L}_{rec} = & \underbrace{\mathbb{E}(T_{i,k}(W^{i,k},X^{i,k}), T_{i,k}(Q(W^{i,k}),Q(X^{i,k}))}_{\mathcal{L}_{norm\_rec}} + \\
+& \underbrace{\mathbb{E}(T_{i,k}(W^{i,k},Q(X^{i,k})), T_{i,k}(Q(W^{i,k}),Q(X^{i,k}))}_{\mathcal{L}_{homo\_rec}}.
+\end{aligned}
+\end{equation}
+%where we set $j = i +1$ in experiments of this paper. 
+For the distance metric, we incorporate $\mathcal{L}_2$ and Kullback-Leibler divergence (KLD) loss~\cite{kullback1951information} to measure reconstruction error. KLD computes the likelihood distribution between output features that undergo the softmax function. It tends to suppress outliers in the feature space and enhance the robustness of the optimization process. By incorporating both terms, our method captures both the spatial distance and the distribution discrepancy, leading to a more comprehensive and robust optimization process. Then the distance metric is formulated as:
+\begin{equation}
+\begin{aligned}
+\mathbb{E}(h_1,h_2) = \left || h_1 - h_2 \right ||_2 + D_{KL}(\sigma(h_1), \sigma(h_2)),
+\end{aligned}
+\end{equation}
+where $h_1$ and $h_2$ are hidden states from the outputs of full-precision blocks and quantized blocks, respectively. $\sigma$ is the softmax function.  $\left || \cdot \right ||_2$ represents the $\mathcal{L}_2$ distance and $D_{KL}(\cdot)$ represents the KLD distance. 
+We provide the ablation study on the loss functions in Table~\ref{ab_loss}. 
+
+
+
+
+
+
+
+\subsection{Optimal rank for low-rank decomposition}
+
+
+
+
+
+
+
+
+
+
+
+
+To address the challenges in achieving optimal quantization parameters before cross-block reconstruction, we have conducted a thorough analysis of outliers in both weights and activations. Based on this analysis, we have developed an effective and unified design approach to handle extreme weight and activation outliers. 
+
+Figure~\ref{smooth} illustrates the block-by-block visualization of the weight distribution of the last fully connected layer, as well as the channel-by-channel visualization of the activation distribution within one block. It is observed that outliers in both weights and activations contribute to larger reconstruction errors between the quantized and full-precision models. To address this issue, we analyze the distribution of outliers and propose a coarse-to-fine pre-processing strategy to suppress outliers and reduce the difficulty of reconstruction. 
+
+\paragraph{Coarse-grained detection.}
+The comprehensive algorithm of the outlier detection is illustrated in Algorithm~\ref{pseudocode}, which is divided into two stages. In the first stage, we perform coarse-grained detection by calculating the lower and upper quartile values ($Q_1$ and $Q_3$) and the interquartile range ($IQR$) in the numerical distribution (either activations or weights). Based on these calculations, we obtain a coarse outlier set $O = \{ x | x > T, x \in X \}$, where $T = Q_3 + \lambda_1 IQR$ and $\lambda_1$ is set to 1.5. This stage greatly reduces the search space for outlier detection.
+
+\paragraph{Fine-grained detection.}
+In the second stage, we perform fine-grained detection by searching for a threshold that splits the coarse outlier set into an outlier subset $O_{outlier}$ and a reserved subset $O_{reserved}$. The goal is to minimize the intra-set variance $M_{intra} = \text{Var}(O_{reserved})$ while maximizing the distance between the two subsets $M_{inter} = ( \textrm{Min}(O_{outlier}) - \textrm{Max}(O_{reserved}) )^2$. To balance these objectives, we define a metric $M = M_{inter} - \lambda_2 M_{intra}$, where $\lambda_2 = 1.0$. By minimizing this metric, we can effectively identify outliers and distinguish them from the remaining data.
+
+Removing outliers in weights has minimal impact on performance, whereas outliers in activations, particularly in specific channels, can greatly affect performance if directly removed. Consequently, our approach involves truncating weight outliers and scaling outliers in activations based on the detected outliers in both weights and activations. This is different from existing outlier pre-processing methods~\cite{Xiao_Lin_Seznec_Demouth_Han_2022,wei2023outlier} that focus solely on activations.
+Figure~\ref{smooth} provides visual evidence of weight outliers being truncated within the outlier group.  Additionally, the figure demonstrates the presence of outliers in specific channels. Scaling these specific channels results in a significant concentration of the overall distribution.
+
+
+The scaling factor $s_i$ for the activation tensor in $i^{th}$ channel (represented as $X_i$) is determined by the maximum absolute value of the truncated outlier set $O^*$:
+\begin{equation}
+\begin{aligned}
+s_i= \sqrt{\textrm{Max}(|X_i|)/\textrm{Max}(O^*)}.
+\end{aligned}
+\end{equation}
+
+This scaling factor is then applied to update weights and activations following prior work~\cite{wei2023outlier} to counteract destabilizing fluctuations from remaining outliers.
+
+
+
+
+\subsection{LoRA-Rounding for weight quantization}
+\label{weight-compensated}
+The performance degradation raised by weight quantization is non-negligible when compressing the model into low bit-width. The quantization error of weights comes from the rounding error~\cite{nagel2020up} and clipping error~\cite{CAQ2020}, but previous PTQ methods for LLMs only focus on the optimization of the latter one and do not take the rounding error into consideration. AdaRound~\cite{nagel2020up} introduces to learn a better weight-rounding matrix for post-training
+quantization that adapts to the data and the task loss. As shown in Eq.~\ref{adaround}, we can obtain the weight-rounding matrix $\Delta_W \in \mathbb{R}^{d\times k}$ with a learnable matrix $V \in \mathbb{R}^{d\times k}$ with a rectified sigmoid function:
+\begin{equation}
+\begin{aligned}
+\label{adaround}
+\Delta_W = \textrm{Clip}(\textrm{Sigmoid}(V)(\zeta -\gamma )+\gamma,0,1 ),
+\end{aligned}
+\end{equation}
+where $\zeta$ and $\gamma$ are stretch parameters and are fixed to 1.1 and -0.1, and $\textrm{Clip}(\cdot)$ clamps the inputs into a given range. The size of the weight-rounding matrix $\Delta_W$ is the same as the original weights. 
+
+However, the technique of AdaRound is hard to apply directly to LLMs with billion-level parameters, which could lead to much computational overhead and significantly reduce the efficiency of post-training quantization. To further rectify weight quantization errors arising from rounding operations and prevent their accumulation in adjacent blocks, we introduce an efficient adaptive rounding method for LLMs, called LoRA-Rounding. Specifically, inspired by LoRA~\cite{hu2021lora}, we employ  low-rank adaptive learning on the weight-rounding matrices, decomposing $V$ with  much smaller low-rank matrices, and only optimize them in post-training quantization, the decomposition is defined as:
+\begin{equation}
+\label{lora}
+V = A_1 \times A_2, A_1 \in \mathbb{R}^{d\times r}, A_2 \in \mathbb{R}^{r\times k},
+\end{equation}
+where the rank $ r << \textrm{min}(d, k)$. Following the setting of LoRA~\cite{hu2021lora}, we utilize a random Gaussian initialization for $A_1$ and zero for $A_2$, thus $\Delta_W$ is set to zero at the beginning of post-training quantization. During training, each element of $V$ is encouraged into 0 or 1 with a regularizer loss: 
+\begin{equation}
+\label{reguler}
+\mathcal{L}_{round} = \sum_{i, j} 1- |2\Delta_W{(i,j)}-1|^\beta,
+\end{equation}
+where $\beta$ is a annealing factor.  Following AdaRound~\cite{nagel2020up}, $\beta$ is set to higher in the initial phase and set to lower in the later phase of the optimization to encourage it to converge to 0 or 1. We also conduct $\Delta_W = \left \lfloor \Delta_W  \right \rceil$ in the later phase of the optimization to force each element into $\{0,1\}$ exactly.
+
+\textbf{Compared with vanilla AdaRound for LLMs}. The proposed LoRA-Rounding reduces the number of learnable parameters from $d\times k$  to $(d+k)\times r$ and accelerates the optimization process significantly, we conduct ablation experiments in the next section. 
+
+\textbf{Compared with QLoRA}~\cite{dettmers2023qlora}. QLoRA is an efficient parameter finetuning method for quantized LLMs, freezes the quantized weight and optimizes the float low-rank matrices, which is much similar to the original LoRA but takes lower memory. However, LoRA-Rounding only optimizes the rounding error of weight quantization, which is a much different method that is designed for post-training quantization with ultra-low cost.
+
+\subsection{Overall loss}
+In summary, by utilizing a low-rank decomposition of the weight-compensated matrix, we effectively reduce the number of learnable parameters $S_W, S_X, A_1, A_2$ while still achieving accurate correction of weight quantization errors within each block.
+The total loss for optimizing the $i^{th}$ block to the $k^{th}$ block within a sliding window is formulated as
+\begin{equation}
+\label{reguler}
+\mathcal{L}_{total} = \mathcal{L}_{rec} + \gamma\mathcal{L}_{round},
+\end{equation}
+where the $\gamma$ is the hyper-parameter to balance the reconstruction error and round error, which is set to 0.01 in our experiments. During optimization, We slide the window to the last block with an interval and update all the quantization parameters within the window, ensuring that the cumulative error in the quantized transformer block is minimized and achieves optimal performance.

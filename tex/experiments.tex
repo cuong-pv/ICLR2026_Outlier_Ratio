@@ -1,0 +1,198 @@
+\section{Experiments}
+\label{sec:experiments}
+
+% In this section, we present a comprehensive evaluation of our proposed method against state-of-the-art post-training quantization approaches. We conduct extensive experiments across different model sizes and architectures to demonstrate the effectiveness and efficiency of our approach.
+
+\subsection{Experimental setup}
+\label{subsec:exp_setup}
+
+%\paragraph{Large language models.} We evaluate our method on several widely-used large language models spanning different scales: LLaMA-2-7B, LLaMA-2-13B \citep{touvron2023llama}. %Additionally, we conduct experiments on other LLMs, including LLaMA-3.2-1B and LLaMA-3.2-3B for edge inference to demonstrate the generalization capability of our approach across different architecture families. The results will be provided in the supplemental materials.
+ 
+\vspace{-1ex}
+\paragraph{Calibration dataset and evaluation metrics.} For calibration, we randomly sample 128 sequences, each containing 2048 tokens, from the WikiText-2 dataset \citep{merity2016pointer}. For evaluation metrics, we report perplexity (lower is better) specifically on WikiText-2~\citep{merity2016pointer} and C4~\citep{raffel2020exploring} for language modeling tasks. Following current SOTA works~\citep{shao2023omniquant,kim2023squeezellm}, we also evaluate in the zero-shot tasks, including Commonsense reasoning: HellaSwag \citep{hellaswag}, PIQA \citep{piqa}, 
+WinoGrande \citep{sakaguchi2021winogrande}, and World knowledge: ARC-easy/challenge \citep{arc}. We compare our method against several state-of-the-art PTQ methods: GPTQ \citep{frantar2022gptq}, AWQ \citep{lin2023awq}, SqueezeLLM \citep{kim2023squeezellm}, CBQ \citep{ding2023cbq}, and OmniQuant \citep{shao2023omniquant}.
+
+
+\vspace{-1ex}
+\paragraph{Implementation details.}  We evaluate our method on several widely-used LLMs, including LLaMA-2-7B and LLaMA-2-13B \citep{touvron2023llama}.
+Following OmniQuant~\citep{shao2023omniquant}, we employ a block reconstruction loss function and validate both per-group and per-channel weight quantization. The notation \emph{W2A16g64} denotes the quantization with 2-bit per-group weight-only, FP16 activation and a group size of 64.
+% quantization (with group size set to 64), where activations are kept in FP16. 
+All experiments were conducted on NVIDIA A100 GPUs. We set the candidate ratio set $\mathbb{B} = \{0.02, 0.05, 0.1, 0.15, 0.2\}$ when optimizing for the high-impact parameter ratio \(\delta\) in \cref{eq:optimize_delta}. For 2-bit quantization, we use a higher-precision bit-width of 3 bits. Similarly, for 3-bit quantization, we set the higher-precision bit-width to 4 bits.
+For quantizing the high-impact parameters, we optimize the learnable rounding parameter for 5,000 iterations. The optimizer used is Adam with a learning rate of \(10^{-3}\) and an L2 regularization of \(10^{-5}\). The annealing factor $\gamma$ in \cref{reguler} is initially set to 20 and gradually decreased to 2 during optimization. For the remaining parameters, we adopt the learnable weight clipping method from OmniQuant~\citep{shao2023omniquant}.
+
+\subsection{Experimental results}
+
+\begin{table}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \caption{Perplexity scores ($\downarrow$) of various method evaluated on WikiText-2 and C4 datasets on the settings of \emph{2-bit} quantization on LLaMA-2 models. The
+    results of GPTQ, AWQ and OmniQuant are from~\citep{shao2023omniquant}.}
+    \label{tab:model_comparison_2bit}
+    \begin{tabular}{llcccccccccc}
+    \toprule
+    \multirow{2}{*}{\bfseries Model} & \multirow{2}{*}{\bfseries Method} & \multirow{2}{*}{\bfseries Avg. bit} & \multicolumn{2}{c}{\bfseries W2A16} & \multirow{2}{*}{\bfseries Avg. bit} & \multicolumn{2}{c}{\bfseries W2A16g128} & \multirow{2}{*}{\bfseries Avg. bit} & \multicolumn{2}{c}{\bfseries W2A16g64} \\
+    \cmidrule(lr){4-5} \cmidrule(lr){7-8} \cmidrule(lr){10-11}
+    & & & \bfseries C4 & \bfseries Wiki2 & & \bfseries C4 & \bfseries Wiki2 & & \bfseries C4 & \bfseries Wiki2 \\
+    \midrule
+    \multirow{5}{*}{LLaMA-2-7B} & FP16 & 16 & 6.97 & 5.47 & 16 & 6.97 & 5.47 & 16 & 6.97 & 5.47 \\
+    & GPTQ & 2.00 & -- & -- & 2.15 & 33.70 & 36.77 & 2.30 & 19.40 & 20.85 \\
+ %   & AWQ & 2.00 & -- & -- & 2.15 & $> 10^5$ & $>10^5$ & 2.30 & $>10^5$ & $>10^5$ \\
+    & OmniQuant & 2.00 & 90.64 & 37.37 & 2.15 & 15.02 & 11.06 & 2.24 & 12.72 & 9.62 \\
+
+  %  & SqueezeLLM  & 2.22 &  & 10.79 & - & - & - &  &  &  \\
+    % & \textbf{CherryQ} & 2.14 & - & -- & 2.19 & \textbf{9.55} & \textbf{8.34} & 2.34 & \textbf{9.08} & \textbf{7.84} \\
+    & {CBQ} & 2.00 & - & -- & - & -- & -- & 2.24 & 11.30 & 8.01 \\
+    & \textbf{Ours} & 2.20 & \textbf{14.64} & \textbf{9.40} & 2.25 & \textbf{11.46} & \textbf{8.13} & 2.30 & \textbf{10.82} & \textbf{7.77} \\
+   % & \textbf{Ours*} & 2.20 & -- & -- & 2.19 & & & 2.34 & & \\
+    \midrule
+    \multirow{4}{*}{LLaMA-2-13B} & FP16 & 16 & 6.47 & 4.88 & 16 & 6.47 & 4.88 & 16 & 6.47 & 4.88 \\
+    & GPTQ & 2.00 & -- & -- & 2.15 & 20.97 & 28.14 & 2.30 & 12.48 & 22.44 \\
+  %  & AWQ & 2.00 & -- & -- & 2.15 & $>10^4$ & $>10^5$ & 2.30 & $>10^4$ & $>10^5$ \\
+    & OmniQuant & 2.00 & 26.76 & 17.21 & 2.15 & 11.05 & 8.26 & 2.24 & 10.05 & 7.56 \\
+  %  & SqueezeLLM  & 2.22 & & 7.91 & - & - & - &  &  &  \\
+ %  & \textbf{CherryQ} & 2.00 & -- & -- & 2.19 & \textbf{8.40} & \textbf{7.20} & 2.33 & \textbf{8.02} & \textbf{6.72} \\
+    & \textbf{Ours} & 2.20 & \textbf{14.38} & \textbf{9.86} & 2.25 & \textbf{10.06} & \textbf{7.41} & 2.30 & \textbf{9.37} & \textbf{6.96} \\
+  %  & \textbf{Ours*} & 2.20 & -- & -- & 2.19 & & & 2.33 & & \\
+    \bottomrule
+    \end{tabular}
+    \end{table}
+
+
+
+
+\begin{table}[th]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \caption{Perplexity ($\downarrow$) of \emph{3-bit} quantization on LLaMA-2 models. The results of OmniQuant and AWQ are from~\citep{shao2023omniquant}. The results of SqueezeLLM are from~\citep{kim2023squeezellm}.}
+    \label{tab:model_comparison_3bit}
+    \begin{tabular}{llccccccccc}
+    \toprule
+    \multirow{2}{*}{\bfseries Model} & \multirow{2}{*}{\bfseries Method} & \multirow{2}{*}{\bfseries Avg. bit} & \multicolumn{2}{c}{\bfseries W3A16} & \multirow{2}{*}{\bfseries Avg. bit} & \multicolumn{2}{c}{\bfseries W3A16g128} & \multirow{2}{*}{\bfseries Avg. bit} & \multicolumn{2}{c}{\bfseries W3A16g64} \\
+    \cmidrule(lr){4-5} \cmidrule(lr){7-8} \cmidrule(lr){10-11}
+    & & & \bfseries C4 & \bfseries Wiki2 & & \bfseries C4 & \bfseries Wiki2 & & \bfseries C4 & \bfseries Wiki2 \\
+    \midrule
+    \multirow{6}{*}{LLaMA-2-7B} & FP16& 16 & 6.97 & 5.47 & 16 & 6.97 & 5.47 & 16 & 6.97 & 5.47 \\
+   % & QAT  & 3.00 & -- & -- & 3.13 & 9.25 & 6.90 & 3.25 & 8.74 & 7.13 \\
+    & GPTQ & 3.00 & -- & -- & 3.15 & 8.28 & 6.74 & 3.30 & 8.20 & 6.62 \\
+    & AWQ & 3.00 & -- & -- & 3.15 & 7.84 & 6.24 & -- & -- & -- \\
+    & OmniQuant & 3.00 & 8.65 & 6.58 & 3.15 & 7.75 & 6.03 & 3.24 & 7.63 & 5.97 \\
+    & SqueezeLLM  & -- & -- & -- & -- & -- & -- & 3.24 & 7.51 & 5.96 \\
+   % & \textbf{CherryQ} & 3.13 & -- & -- & 3.17 & \textbf{7.39} & \textbf{5.93} & 3.30 & \textbf{7.34} & \textbf{5.87} \\
+    & CBQ  & 3.00 & -- & -- & -- & -- & -- & 3.24 & 7.56 & 5.89 \\
+    & \textbf{Ours} & 3.13 & \textbf{7.84} & \textbf{6.03} & 3.25 & \textbf{7.55} & \textbf{5.85} & 3.30 & \textbf{7.49} & \textbf{5.82}\\
+ %   & \textbf{Ours*} & 3.13 & -- & -- & 3.17 &  &  & 3.15 &  &  \\
+    \midrule
+    \multirow{6}{*}{LLaMA-2-13B} & FP16& 16 & 6.47 & 4.88 & 16 & 6.47 & 4.88 & 16 & 6.47 & 4.88 \\
+   % & QAT  & 3.00 & -- & -- & 3.13 & 7.19 & 5.63 & 3.25 & 7.02 & 5.48 \\
+    & GPTQ & 3.00 & -- & -- & 3.15 & 7.24 & 5.63 & 3.30 & 7.10 & 5.56 \\
+    & AWQ & 3.00 & -- & -- & 3.15 & 6.94 & 5.32 & -- & -- & -- \\
+    & OmniQuant & 3.00 & 7.44 & 5.58 & 3.15 & 6.98 & 5.28 & 3.24 & 6.91 & 5.24 \\
+    & SqueezeLLM  & -- & -- & -- & -- & 6.82 & 5.23 & -- & -- & -- \\
+  %  & \textbf{CherryQ} & 3.13 & -- & -- & 3.17 & \textbf{6.80} & \textbf{5.26} & 3.30 & \textbf{6.76} & \textbf{5.21} \\
+  & \textbf{Ours} & 3.13 & \textbf{7.08} & \textbf{5.32} & 3.25 & \textbf{6.78} & \textbf{5.22} & 3.30 & \textbf{6.80} & \textbf{5.16} \\
+  %   & \textbf{Ours*} & 3.13 & -- & -- & 3.17 &  &  & 3.29 &  &  \\
+    \bottomrule
+    \end{tabular}
+    \end{table}
+
+
+
+
+
+
+\begin{table}[t]
+    \setlength{\tabcolsep}{8pt}
+    \small
+    \centering
+    \caption{The accuracy of 5 common sense reasoning tasks $(\uparrow)$ on LLaMa-2 models.}
+    \begin{adjustbox}{max width=\linewidth}
+    \begin{tabular}{clcccccc}
+        \toprule
+        \textbf{Bitwidths} & \textbf{Methods} & \textbf{PiQA} & \textbf{ArcE} & \textbf{ArcC} & \textbf{HellaSwag} & \textbf{WinoGrande} & \textbf{Avg.} \\ 
+        \midrule
+        FP16 & - & 78.07 & 76.34 & 43.51 & 57.17 & 69.21 & 64.87 \\
+        \cmidrule{1-8}
+        \multirow{3}{*}{\shortstack{W2A16\\g128}} & GPTQ & 58.21 & 33.75 & 19.79 & 29.60 & 51.30 & 38.53 \\
+       % & AWQ & 67.73 & 55.47 & 28.74 & 41.37 & 59.27 &50.52\\
+        & OmniQuant & 64.79 & 51.13 & 24.83 & 40.30 & 56.90 & 47.59\\
+     %  & SignRound & 72.96 & 65.99 & 32.25 & 47.35 & 61.01 & 55.92 \\
+        & \textbf{Ours} &  \textbf{68.82} & \textbf{51.30} & \textbf{26.19} & \textbf{41.65} & \textbf{57.22} &  \textbf{49.04}\\
+        \cmidrule{1-8}
+        \multirow{3}{*}{\shortstack{W3A16\\g128}} & GPTQ & 76.65 & 73.69 & 40.52 & 54.43 & 66.61 & 52.39 \\
+       % & AWQ & 76.71 & 73.56 & 41.63 & 54.79 & 67.64 & 62.87\\
+        & OmniQuant & 77.37 & 68.01 & 37.20 & 54.21 & 66.30 & 60.62 \\
+      %  & SignRound & 76.82 & \textbf{75.25} & \textbf{42.92} & 55.33 & 68.27& \textbf{63.72} \\
+        & \textbf{Ours} & \textbf{77.80} & \textbf{68.51} & \textbf{37.37} & \textbf{54.33} & \textbf{66.32} &  \textbf{60.87} \\
+        \bottomrule
+        \end{tabular}
+        \end{adjustbox}
+        \label{tab:llama_weight_only_acc}
+    \end{table}
+
+\vspace{-1ex}
+\paragraph{Evaluation on generation datasets with perplexity.}
+Results in \cref{tab:model_comparison_2bit,tab:model_comparison_3bit} show the performance of our method in text generation on C4, WikiText-2 using weight-only quantized LLaMA models. Our method consistently outperforms existing methods like AWQ and OmniQuant~\citep{shao2023omniquant}, particularly at the low-bit configurations, such as 2-bit and 3-bit, on the LLaMA-2-7B model. Specifically, in the W2A16 setting (\cref{tab:model_comparison_2bit}), OmniQuant only achieves a perplexity of 37.37 while our method substantially drives this result to a perplexity of {9.40} on WikiText-2 dataset. Our method also improves the perplexity in the W2A16g64 setting with a gap of 0.24 and 0.48 compared to CBQ~\citep{ding2023cbq} on WikiText-2 and C4 dataset, respectively.
+This indicates that extremely low-bit weight quantization requires a careful adjustment for each parameter. In the W3A16 setting (\cref{tab:model_comparison_3bit}), the proposed approach improves OmniQuant by 0.25 and 0.36 perplexity scores on WikiText-2 and C4 datasets, respectively. 
+% Focusing on ultra-low bitwidths, we achieve over 1\% higher perplexity versus GPTQ at W4A16. These consistent improvements at low bitwidths highlight our advantages in preserving generative quality under aggressive compression rates. 
+
+\vspace{-1ex}
+\paragraph{Evaluation on downstream tasks.} 
+\cref{tab:llama_weight_only_acc} shows the evaluation of our method in multiple zero-shot benchmarks for LLaMA-2-7B at various quantization settings (i.e., W2A16g128 and W3A16g128). In the W2A16g128 setting, the proposed method achieves an average accuracy of 49.04\%, outperforming OmniQuant by 1.45\% and GPTQ by 10.51\%. In the W3A16g128 quantization setting, our method achieves an average accuracy of 60.76\%, significantly surpassing GPTQ that performs at 52.39\% accuracy. In the W3A16g128 quantization, the proposed method reduces the accuracy gap between the quantized and the full-precision models to approximately 4\%, demonstrating the effectiveness of our approach in terms of preserving model performance even under low-bit quantization. 
+
+
+\subsection{Ablation studies}
+
+
+\begin{table}[t]
+    % \setlength{\tabcolsep}{8pt}
+    \small
+    \centering
+    \caption{Ablation study on LLaMA-2-7B with W2A16 quantization. We report WikiText-2 perplexity and average accuracy across downstream tasks.}
+    \begin{adjustbox}{max width=\linewidth}
+    \begin{tabular}{lccccccc}
+        \toprule
+        \textbf{Methods} & \textbf{PiQA} & \textbf{ArcE} & \textbf{ArcC} & \textbf{HellaSwag} & \textbf{WinoGrande} & \textbf{Avg. $(\uparrow)$} & \textbf{PPL ($\downarrow$)}\\ 
+        \midrule
+        FP16 & 78.07 & 76.34 & 43.51 & 57.17 & 69.21 & 64.87 & 5.68 \\
+        \cmidrule{1-8}
+        OmniQuant   &  56.20 & 32.78 & 22.44 &  29.36&  50.91 & 38.34 & 37.27 \\
+        + uniform ratio & 64.25 & 48.61 & 26.10 & 38.67 & 52.33 & 45.99 & 10.66\\
+        + optimal ratio & 67.08 & 52.27 & 27.56 & 41.03 & 53.42 & 48.27 & 9.80\\
+        + uniform ratio + hybrid quantization & 66.38 & 49.24 & 26.51 & 39.73 & 53.38 & 47.05 & 10.2 \\
+        + optimal ratio + hybrid quantization (\textbf{Ours}) & \textbf{67.14} & \textbf{53.89} & \textbf{28.10} & \textbf{41.13} & \textbf{53.49} & \textbf{48.75} & \textbf{9.40}\\
+        % Ours (+ optimal ratio + hybrid quantization) &  &  &  &  &  &  \\
+        %\cmidrule{1-8}
+        \bottomrule
+        \end{tabular}
+        \end{adjustbox}
+        \label{tab_:abl_studies}
+    \end{table}
+
+
+\paragraph{The effectiveness of the determining ratio of high-impact parameters.} 
+In this section, we analyze the impact of our proposed approach for determining the ratio of high-impact parameters on model performance. We conduct experiments on LLaMA-2-7B with W2A16 quantization using two settings: (1) a fixed ratio of high-impact parameters across all layers, and (2) layer-specific ratios determined by our approach. In both settings, we quantize both high-impact parameters and remaining parameters using OmniQuant. As shown in Table \ref{tab_:abl_studies}, 
+%quantizing a fixed ratio of high-impact parameters to higher precision significantly improves the performance of LLaMA-2-7B compared to quantizing all weight parameters to the same low bit-width. This approach yields improvements of 7.65\% on average across downstream tasks and reduces perplexity by 26.61. Furthermore, using 
+the layer-specific ratios determined by our approach improves performance by 2.4\% on average across downstream tasks and decreases perplexity by 0.15 compared to the fixed-ratio approach. These results demonstrate the effectiveness of the proposed quadratic optimization framework in determining the optimal ratio of high-impact parameters across layers.
+
+% \paragraph{The effectiveness of the determining ratio of high-impact parameters.} In this section, we analyze the impact of our proposed optimization framework for determining the ratio of high-impact parameters on model performance. We conduct experiments on LLaMA-2-7B with W2A16 quantization using two settings: (1) a fixed ratio of high-impact parameters across all layers, and (2) layer-specific ratios determined by our framework that jointly considers inter-layer dependencies. In both settings, we quantize high-impact parameters and remaining parameters using OmniQuant. As shown in Table \ref{tab_:abl_studies}, quantizing a fixed ratio of high-impact parameters to higher precision significantly improves the performance of LLaMA-2-7B compared to quantizing all weight parameters to the same low bit-width. This approach yields improvements of xxx\% on average across downstream tasks and xxx\% on perplexity. Furthermore, using our proposed optimization framework to determine layer-specific ratios of high-impact parameters further enhances performance by xxx\% on average across downstream tasks and xxx\% on perplexity compared to the fixed-ratio approach, showing the effectiveness of the proposed quadratic optimization framework in determining the optimal ratio of high-impact parameters across layers.
+
+
+\paragraph{The effectiveness of the hybrid quantization strategy.} To validate the impact of the hybrid quantization strategy on the quantized model performance, we conduct ablation studies on the LLaMA-2-7B with W2A16 quantization.
+As shown in Table \ref{tab_:abl_studies}, the hybrid quantization strategy improves the performance of LLMs when used with either fixed or optimized ratios of high-impact parameters. Specifically, when combining the fixed ratio of high-impact parameters with the hybrid quantization strategy, the performance of LLMs improves by 1.06\% on average across downstream tasks, while enhancing perplexity by 0.46 on average compared to using only the fixed ratio of high-impact parameters. Moreover, the performance of quantized models further improves when combining the optimized ratio of high-impact parameters with the hybrid quantization strategy. These improvements are 2.76\% on average across downstream tasks and 1.22 perplexity compared to using only the fixed ratio of high-impact parameters. These results indicate the effectiveness of the hybrid quantization strategy.
+
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figure/line_chart_academicv2.png}
+    \caption{High-impact parameter ratio for selected layers across blocks in the LLaMA-2-7B model with W3A16 quantization.}
+    \label{fig:optimal_ratio}
+\end{figure}
+
+\paragraph{Visualization of optimized high-impact parameter ratio \(\delta\) across layers.}
+\cref{fig:optimal_ratio} shows the visualization of the distribution of high-impact parameter ratio \(\delta\) across several layers of the LLaMA-2-7B model in the W3A16 quantization setting. In general, the proposed approach allocates various ratios of high-impact parameters to the same layer type across different blocks. Additionally, the values of these ratios are often higher in the \emph{self-attention value (v) projection layer} compared to the \emph{self-attention query (q) projection layer}. This indicates that certain layers contain a larger proportion of high-impact parameters, thus may have a higher influence to the performance of the quantized model.
+
+
+
+

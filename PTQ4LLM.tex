@@ -1,0 +1,122 @@
+\documentclass{article} % For LaTeX2e
+\usepackage{iclr2026_conference,times}
+
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage[dvipsnames]{xcolor}         % colors
+
+%%%%% add package %%%%%%
+\usepackage{amsmath}
+\usepackage{arydshln}
+
+\usepackage{wrapfig,lipsum}
+\usepackage{subcaption}
+\usepackage{caption}
+\usepackage{listings}
+\usepackage{algorithm}
+\usepackage{algpseudocodex}
+\usepackage{amsmath}
+\usepackage[normalem]{ulem}
+\usepackage{nicefrac}
+% \usepackage{algorithmic}
+\usepackage{import}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage[export]{adjustbox}
+
+% \usepackage{algpseudocodex}
+% \usepackage{physics}
+% \usepackage{dirtytalk}
+% \usepackage[T1]{fontenc}
+% \usepackage{tgbonum}
+\usepackage[capitalize]{cleveref}
+
+\usepackage[normalem]{ulem}
+\newcommand{\cnguyen}[1]{\textcolor{ForestGreen}{\textbf{CNguyen:} #1}}
+\newcommand{\cpham}[1]{\textcolor{BrickRed}{\textbf{CPham:} #1}}
+\newcommand{\toan}[1]{\textcolor{BurntOrange}{\textbf{Toan:} #1}}
+\newcommand{\gustavo}[1]{\textcolor{Cyan}{\textbf{Gustavo:} #1}}
+%\usepackage{algpseudocode}
+\newcommand{\blue}[1]{\textcolor{blue}{#1}}
+
+\renewcommand{\arraystretch}{1.2}
+
+
+\DeclareMathOperator*{\argminA}{arg\,min} % Jan Hlavacek
+
+
+\title{Layer-Wise High-Impact Parameter Ratio Optimization in Post-Training Quantization for \\ Large Language Models}
+
+
+
+
+\author{%
+  David S.~Hippocampus\thanks{Use footnote for providing further information
+    about author (webpage, alternative address)---\emph{not} for acknowledging
+    funding agencies.} \\
+  Department of Computer Science\\
+  Cranberry-Lemon University\\
+  Pittsburgh, PA 15213 \\
+  \texttt{hippo@cs.cranberry-lemon.edu} \\
+  % examples of more authors
+  % \And
+  % Coauthor \\
+  % Affiliation \\
+  % Address \\
+  % \texttt{email} \\
+  % \AND
+  % Coauthor \\
+  % Affiliation \\
+  % Address \\
+  % \texttt{email} \\
+  % \And
+  % Coauthor \\
+  % Affiliation \\
+  % Address \\
+  % \texttt{email} \\
+  % \And
+  % Coauthor \\
+  % Affiliation \\
+  % Address \\
+  % \texttt{email} \\
+}
+
+\input{tex/math_def}
+
+
+\begin{document}
+
+
+\maketitle
+
+
+
+\input{tex/abstract}
+%%%%%%%%%%%%%%%%%introduction part%%%%%%%%
+\input{tex/introduction}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\input{tex/relatedwork}
+% \input{tex/premilinary_analysis}
+
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% %%%%%%%%%%%%% Proposed method %%%%%%%%%%%%%%%%%%
+\input{tex/method}
+
+\input{tex/experiments}
+
+\input{tex/conclusion}
+
+\small
+%\bibliographystyle{abbrvnat}
+\bibliography{iclr2026_conference}
+\bibliographystyle{iclr2026_conference}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Appendix}
+\end{document}

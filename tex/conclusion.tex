@@ -1,0 +1,10 @@
+\section{Conclusion}
+
+In this paper, we addressed the post-training quantization for large language models, with a particular focus on the critical issue of high-impact parameters that significantly influence quantization performance. 
+%Our research demonstrates that existing approaches, which apply fixed ratios of high-impact parameters across all layers, fail to account for the inherent layer-wise sensitivity variations in LLMs, thus limiting quantization efficiency and effectiveness.
+Specifically, we proposed a quadratic optimization framework that determines the optimal layer-specific ratios of these high-impact parameters.
+%while considering inter-layer dependencies. 
+This approach enables more accurate allocation of quantization precision based on each layer's contribution to the overall model performance. Furthermore, the proposed approach allows us to apply a hybrid quantization strategy for post-training quantization on LLMs, which leverages advanced quantization methods exclusively for high-impact parameters, while employing computationally efficient methods to remaining parameters. This strategy achieves an effective trade-off between computational efficiency and model accuracy. Extensive experimental results across various model sizes and quantization configurations demonstrate that our approach outperforms state-of-the-art methods, particularly in extremely low bit-width scenarios. 
+%The proposed framework offers a more hardware-friendly solution compared to element-wise outlier handling or non-uniform quantization methods, making it more suitable for practical deployment.
+
+% Future research directions could explore dynamic allocation of precision based on runtime task requirements, further optimization of the trade-off between precision and the number of high-impact parameters preserved, and extension of our framework to other model architectures beyond transformer-based LLMs. Additionally, investigating the potential of combining our approach with other model compression techniques, such as pruning or knowledge distillation, may yield even more efficient models without compromising performance.

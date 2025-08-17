@@ -1,0 +1,42 @@
+# LaTeX output files
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+*.lof
+*.lot
+*.idx
+*.ind
+*.ilg
+*.glo
+*.gls
+*.ist
+*.acn
+*.acr
+*.alg
+*.glg
+*.nav
+*.snm
+*.vrb
+*.bcf
+*.run.xml
+*.figlist
+*.makefile
+*.figlist
+*.makefile
+*.figlist
+*.makefile
+*.upa
+*.upb
+
+# PDF output
+*.pdf
+
+# Temporary files
+*~
+.DS_Store

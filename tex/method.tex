@@ -1,0 +1,261 @@
+\section{Proposed method}
+\label{sec:methods}
+
+
+\subsection{Preliminary analysis}
+To examine the sensitivity distribution across hidden dimensions (channels) in large language models (LLMs), we compute the average Fisher information of the parameters associated with each hidden dimension and use it as an importance metric. This metric captures how much each dimension contributes to model performance under quantization. Our experiments employ the LLaMA-2-7B model with 128 calibration samples from WikiText-2. As shown in Figure \ref{fig:fisher_info}, the importance scores are significantly different across hidden dimensions, showing that influential parameters are concentrated in a few specific dimensions. This observation shows that we can adopt channel-wise strategy for mitigating problems in handling high-impact parameters, which offers greater hardware efficiency  than the element-wise methods used in prior work \citep{cui2024cherry}. Moreover, we observe substantial layer-to-layer variability in the distribution of high-impact parameters—certain layers contain more influential parameters than others, which indicates that applying fixed ratios of high-impact parameters across all layers may not be optimal.
+
+
+\begin{figure}[t]
+    \vspace{-2ex}
+    \centering
+    \begin{subfigure}[t]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figure/Block_0_self_attn_v_proj.png}
+       % \caption{MLP Up Proj. (L1)}
+        \label{fig:mlp_up_proj}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figure/Block_2_self_attn_v_proj.png}
+     %   \caption{Key Proj. (L1)}
+        \label{fig:self_attn_k_proj}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figure/Block_3_mlp_down_proj.png}
+        %\caption{Value Proj. (L1)}
+        \label{fig:self_attn_v_proj}
+    \end{subfigure}
+    \caption{Distribution of average Fisher information across channel dimensions at several layers in the LLaMA-2-7B model. There is a significant difference in importance scores for each layer, indicating that impactful parameters are concentrated in a subset of channels. Additionally, the ratio of high-impact parameters differs across layers.}
+    \label{fig:fisher_info}
+    % \vspace{-1ex}
+\end{figure}
+
+% \vspace{-0.5cm}
+
+\subsection{Determining optimal ratio of high-impact parameters}
+Let $\theta_{FP}$ denote the model's full-precision weights and $\theta_{Q}$ denote the quantized weights. Our goal is to identify the most high-impact parameters in the model to quantize at higher precision, while quantizing the remaining parameters at lower precision. The quantization process for a network's weights can be expressed as \( \theta_{Q} = \mathsf{Quant}(\theta_{FP}) = \theta_{FP} + \Delta \), where \( \mathsf{Quant}(\cdot) \) denotes the quantization function and \( \Delta \) is the quantization error. %\cnguyen{I suggest to change all the functions from mathbf to mathsf. For example, Quant, concatenate, clip and sigmoid.}
+
+Given the full-precision weights $\theta_{FP}$, the training set $X^{(T)} = \{x_{i}\}_{i = 1}^{N}$ and the model weight quantization error $\Delta  \in \mathbb{R}^{|\theta_{FP}|\times 1}$, the change in the loss of the quantized model can be approximated using a second-order Taylor expansion around $\theta_{FP}$ as follows:
+\begin{equation}
+\label{eq:overall_objective}
+\mathcal{L}(\theta_{FP}+\Delta,X^{(T)}) - \mathcal{L}(\theta_{FP},X^{(T)}) = g^{\top}\Delta + \nicefrac{1}{2} \Delta^{\top} \, \mathbf{H} \, \Delta + \mathcal{O}(\Delta^{\top} \Delta),
+\end{equation}
+where ${g} = \frac{1}{N} \sum_{i = 1}^{N} \nabla_{\theta_{FP}} \left[ \mathcal{L}(\theta_{FP}, x_{i}) \right]$ 
+denotes the expected gradient of the loss with respect to $\theta_{FP}$, {and $\mathbf{H} = \frac{1}{N} \sum_{i = 1}^{N} \nabla_{\theta_{FP}}^{2} \left[ \mathcal{L}(\theta_{FP}, x_{i}) \right]$ denotes the Hessian matrix}.
+%\cnguyen{The notation used above is confusing due to lumping over the whole training set. In that case, I suggest to replace \(g\) by \(g\), where \(g = \frac{1}{N} \sum_{i = 1}^{N} \nabla_{\theta_{FP}} \left[ \mathcal{L}(\theta_{FP}, x_{i}) \right]\) is the average gradient on the whole training set. Similarly, define \(\mathbf{H} = \frac{1}{2} \sum_{i = 1}^{N} \nabla_{\theta_{FP}}^{2} \left[ \mathcal{L}(\theta_{FP}, x_{i}) \right]\) is the Hessian matrix averaged over the whole training set. In that case, we can get rid of all the subscripts \(i\) for \(g\) and \((i, i)\) for \(\mathbf{H}\) in the original formulation.}
+For a well-trained model, $\Vert g \Vert \approx 0$ %\cnguyen{then, replace \(g_{i}\) by \(g\) here}
+, we can simplify the \cref{eq:overall_objective} to:
+\begin{equation}
+    \label{eq:overall_objective_simplified}
+    \mathcal{L}(\theta_{FP}+\Delta,X^{(T)}) - \mathcal{L}(\theta_{FP},X^{(T)}) \approx \nicefrac{1}{2} \, \Delta^{\top} \, \mathbf{H} \, \Delta.
+\end{equation}
+
+In the context of quantization, we define $\mathcal{L}(\theta_{Q},X^{(T)}) = \mathcal{L}(\theta_{FP}+\Delta,X^{(T)})$ as the reconstruction loss between the output of the quantized model and that of the full-precision model as follows:
+
+\begin{equation}
+    \label{eq:adaround_learn}
+    \textstyle \mathcal{L}(\theta_{\mathrm{Q}}, X^{(T)}) =  \frac{1}{N} \sum_{i=1}^{N} \left\Vert f_{\theta_{FP}}(x_i) - f_{\theta_{\mathrm{Q}}}(x_i) \right\Vert_F^2,
+\end{equation}
+
+where $f$ is the output of the model of interest.
+% and $N = \vert X^{(T)} \vert $ is the numbers of training samples. 
+
+
+
+\paragraph{Measure the impact of weight parameters on model performance.}
+
+  %The impact of parameters on model performance is quantified by the increase in training loss when perturbing the weight values, a common approach in post-training quantization methods. Intuitively, $\mathbf{H}_{i,i}=\mathbb{E}\left[\frac{\partial^2 \mathcal{L}}{\partial^2 \theta_{FP,i}}\right]$ is the second-order gradient of the model loss w.r.t the model parameter $\theta_{FP,i}$,  captures the effect of this perturbation on the training loss, indicating the sensitivity of parameter \( \theta_{FP,i} \) to quantization. A larger \( \mathbf{H}_{i,i} \) implies greater sensitivity, suggesting that \( \theta^{FP}_{i} \) requires higher precision quantization. We refer to \( \mathbf{H}_{i,i} \) as the \emph{impact} of \( \theta_{FP,i} \).
+  {In post-training quantization, a principled approach to assessing parameters' importance is to measure the sensitivity of the training loss to perturbations in individual weight values. This sensitivity is formally captured by the diagonal entries of the Hessian matrix of the loss function with respect to the model parameters. For a given parameter \( \theta_{FP,i} \), the corresponding entry
+$
+\textstyle \mathbf{H}_{i,i} = \mathbb{E}_{x_{j} \sim X^{(T)}} \left[ \nabla_{\theta_{FP}}^{2} \left[ \mathcal{L}(\theta_{FP}, x_{i}) \right] \right]_{i, i}
+$
+%\cnguyen{should it be \(\mathbf{H}_{i, i} = \mathbb{E}_{x_{j} \sim X^{(T)}} \left[ \nabla_{\theta_{FP}}^{2} \left[ \mathcal{L}(\theta_{FP}, x_{i}) \right] \right]_{i, i}\) where the subscript \((i, i)\) is outside of the square brackets}
+represents the expected second-order derivative of the loss, and thus characterizes the local curvature of the loss landscape around the full-precision solution. A larger value of \( \mathbf{H}_{i,i} \) implies that the loss is more sensitive to small deviations in \( \theta_{FP,i} \), indicating a higher risk of performance degradation under quantization. Therefore, parameters with higher curvature should be preserved with greater precision. We refer to \( \mathbf{H}_{i,i} \) as the {impact score} of the parameter \( \theta_{FP,i} \), as it reflects the parameter's relative importance in maintaining model fidelity after quantization.
+}
+
+We approximate the Hessian matrix \(\mathbf{H}\) %\cnguyen{this should be ``We approximate the Hessian matrix\(\mathbf{H}\)'', right?} using the Fisher Information Matrix ($\mathbf{F}$) 
+ as follows: 
+
+\begin{equation}
+ \label{eq:fisher_information}
+ \mathbf{H}_{i,i} \approx \mathbf{F}_{i,i} = \mathbb{E}\left[g g^{\top}\right]_{i,i}.
+\end{equation}
+
+%\cnguyen{In the equation, if we want to talk about the diagonal, then the two subscripts \((i, i)\) should be outside the square brackets, right? For example, \(\mathbf{H}_{i, i} \approx \mathbf{F}_{i, i} = \mathbb{E}_{} \left[ g^{\top} g \right]_{i, i}\).}
+
+\paragraph{Optimal ratio for high-impact parameters.} 
+{Following the estimation of the parameter impact, we rank all weight parameters according to their scores. Based on this ranking, we designate a subset of parameters with the highest impact as high-impact parameters, which are more susceptible to quantization error. To preserve model performance, these high-impact parameters are quantized using a higher precision bit-width, denoted as \( b^H \), while the remaining parameters are quantized using a standard lower bit-width \( b^N \). The proportion of parameters assigned to \( b^H \) is treated as an optimization objective and is selected based on the optimization of \cref{eq:overall_objective_simplified}.
+}
+Given that the model has $L$ layers and there are $|\mathbb{B}|$ possible options for the high-impact parameter ratio in each layer (where $\mathbb{B}$ is the set of candidate ratios), we have $|\mathbb{B}|^L$ potential configurations of the high-impact parameter ratios across all layers.
+
+For each layer \( l \), we define a one-hot vector \( \delta_{l} \in \{0, 1\}^{|\mathbb{B}|} \), where \( \delta_{l,m} = 1 \) indicates that the \( m \)-th high-impact parameter ratio option is selected.
+Let \( \Delta_{l,m} \in \mathbb{R}^{|\theta_{FP}|} \) denote the difference between the quantized model weight $\theta_Q$ and the full-precision model weight $\theta_{FP}$ when the top \( m \)-th percentile of weights in layer \( l \) are quantized at a higher bit-width, and the remaining weights in the same layer are quantized at a lower bit-width, $|.|$ signifies the cardinality of a given set. The ratio decision vector for the entire network is defined as \( \delta \in \{0,1\}^{|\mathbb{B}|L} \), where \(
+\delta = \mathsf{concatenate}(\{\delta_{l}\}_{l=1}^L)
+\). The corresponding model weight changes induced by the hybrid quantization scheme are captured by:
+\begin{equation}
+\label{eq:weight_change}
+\Delta = \mathbf{D}^{\top}	{\delta},
+\end{equation}
+where \( \mathbf{D} = \mathsf{concatenate}(\{\Delta_{l,m}^{\top}\}_{l,m}) \in \mathbb{R}^{L|\mathbb{B}| \times |\theta_{\mathrm{FP}}|} \) is a matrix in which each row \( \mathbf{D}_{l|\mathbb{B}|+m} \) represents the weight changes in the \( l \)-th layer under the \( m \)-th high-impact parameter ratio option. %\cnguyen{The usage of notation is inconsistent and may cause difficulty to read. The reason is that matrices are previously denoted as bold capital letters, while \(\mathbf{D}\) is in callibraphy}
+By combining \cref{eq:overall_objective_simplified,eq:weight_change}, we can transform the objective in \cref{eq:overall_objective_simplified} to:
+\begin{equation}
+    \nicefrac{1}{2}\Delta^{\top}\mathbf{H} \Delta = \nicefrac{1}{2} \delta^{\top}\mathbf{D} \mathbf{H} \mathbf{D}^{\top}\delta 
+    = \nicefrac{1}{2} \delta^{\top}\mathbf{M} \delta,
+\end{equation}
+where the matrix $\mathbf{M}=\mathbf{D} \mathbf{H} \mathbf{D}^\top$.
+In order to identify the optimal layer-wise ratio, we need to approximate the matrix $\mathbf{M}$. 
+By replacing $\Delta$ in \cref{eq:overall_objective_simplified} with $\Delta_{l,m}$, we can approximate each diagonal element  of $\mathbf{M}$ as:
+\begin{equation}
+\label{eq:G_diagonal}
+\scalebox{0.95}{$
+\begin{aligned}  
+\mathbf{M}_{|\mathbb{B}|l+m,|\mathbb{B}|l+m} &\approx \mathbf{D}_{l|\mathbb{B}|+m} \mathbf{H} \mathbf{D}_{l|\mathbb{B}|+m}^{\top} = \Delta_{l,m}^{\top} \mathbf{H} \Delta_{l,m} = 2 \cdot (\mathcal{L}(\theta_{FP}+\Delta_{l,m},X^{(T)}) - \mathcal{L}(\theta_{FP},X^{(T)})).\\
+    \end{aligned}
+$}
+\end{equation}
+
+%\textcolor{blue}{As observed in Section~\ref{...}, inter-layer interactions are primarily concentrated within individual structural blocks. To reflect this observation, we can assume a block-diagonal structure on the matrix \( \mathbf{H} \) by setting \( H_{i,j} \approx 0 \) whenever the full-precision weights \( \theta_{\mathrm{FP},i} \) and \( \theta_{\mathrm{FP},j} \) belong to different blocks. Therefore, we can approximate $M_{|\mathbb{B}|l_1 + m_1,\ |\mathbb{B}|l_2 + m_2} = \Delta_{l_1,m_1} \mathbf{H} \Delta_{l_2,m_2}^\top = 0,$ for any pair of layers \( l_1 \) and \( l_2 \) that reside in distinct blocks. }
+{According to existing works~\citep{BRECQ,ding2023cbq} that inter-layer interactions are concentrated within individual blocks, we can approximate \( \mathbf{H}_{i,j} \approx 0 \) if \( \theta_{\mathrm{FP},i} \) and \( \theta_{\mathrm{FP},j} \) belong to different blocks. Therefore, we have $M_{|\mathbb{B}|l_1 + m_1,\ |\mathbb{B}|l_2 + m_2} = \Delta_{l_1,m_1}^\top \mathbf{H} \Delta_{l_2,m_2} = 0,$ for any pair of layers \( l_1 \) and \( l_2 \) that reside in distinct blocks. }For layer pairs within the same block, we can approximate $\mathbf{M}_{|\mathbb{B}|l_1+m_1,|\mathbb{B}|l_2+m_2}$ with:
+\begin{equation}
+    \scalebox{0.9}{$
+    \begin{aligned}    
+    & \mathbf{M}_{|\mathbb{B}|l_1+m_1,|\mathbb{B}|l_2+m_2} \approx \mathbf{D}_{l_1|\mathbb{B}|+m_1} \mathbf{H} \mathbf{D}_{l_2|\mathbb{B}|+m_2}^{\top} = \Delta_{l_1,m_1}^{\top} \mathbf{H} \Delta_{l_2,m_2} \\
+    & = \nicefrac{1}{2}((\Delta_{l_1,m_1} +\Delta_{l_2,m_2})^{\top}\mathbf{H} (\Delta_{l_1,m_1} +\Delta_{l_2,m_2}) - \Delta_{l_1,m_1}^{\top} \mathbf{H} \Delta_{l_1,m_1} - \Delta_{l_2,m_2}^{\top} \mathbf{H} \Delta_{l_2,m_2})\\
+    & = \mathcal{L}(\theta_{FP}+\Delta_{l_1,m_1}+\Delta_{l_2,m_2},X^{(T)}) + \mathcal{L}(\theta_{FP},X^{(T)}) - \mathcal{L}(\theta_{FP}+\Delta_{l_1,m_1},X^{(T)}) - \mathcal{L}(\theta_{FP}+\Delta_{l_2,m_2},X^{(T)}). \\
+    \end{aligned}
+    $}
+\end{equation}
+After approximating the elements of matrix $\mathbf{M}$, we optimize the ratio vector $\delta$ by minimizing the quantization error defined in \cref{eq:overall_objective_simplified}. Let $\mathcal{B}, \mathcal{W} \in \mathbb{R}^{|\mathbb{B}| L}$ be vectors defined by $\mathcal{B}_{i \cdot |\mathbb{B}| + j} = \mathbb{B}_j$ and $\mathcal{W}_{i \cdot |\mathbb{B}| + j} = |\theta_{\mathrm{FP}}^{(j)}|$ for all $0 \leq i < L$ and $0 \leq j < |\mathbb{B}|$, where $|\theta_{\mathrm{FP}}^{(j)}|$ denotes the number of parameters in the $j^{\text{th}}$ layer of the full-precision model. The overall optimization is defined as:
+\begin{equation}
+\begin{aligned}
+    \delta = \operatorname*{argmin}_{\delta} \, \delta^{\top} \, \mathbf{M} \, \delta \quad \text{s.t.: } &b^H \delta^{\top}(\mathcal{B} \odot \mathcal{W}) + b^N \delta^{\top}((1-\mathcal{B}) \odot \mathcal{W}) \leq C_{\mathrm{target}}, \\
+    & \textstyle\sum_{m=1}^{|\mathbb{B}|} \delta_{l,m} = 1, \forall l \in [1, L]~\wedge~\delta_{l} \in \{0, 1\}^{|\mathbb{B}|}, \forall l \in [1, L].
+\end{aligned}
+\label{eq:optimize_delta}
+\end{equation}  
+
+
+
+Details of the algorithm are provided in Algorithm~\ref{alg:full_alg_1}.
+
+\begin{algorithm}[t]
+\caption{High-impact parameters ratio optimization}
+\label{alg:full_alg_1}
+\begin{algorithmic}[1]
+    \Procedure{Optimize high-impact parameter ratio}{\(X^{(T)}, \theta_{FP}, L, B, \mathsf{block}(l)\)}
+    \LComment{$X^{(T}$: Calibration data}
+    \LComment{$\theta_{FP}$: Full-precision model}
+    \LComment{$L$: Number of layers}
+    \LComment{$B$: Number of high-impact parameter ratio options}
+    \LComment{$\texttt{block}(l)$: Function mapping each layer $l$ to its block index}
+    \State initialize the matrix \(\mathbf{M}\)
+    \For{$l = 1$ to $L$} \Comment{calculate diagonal elements}
+        \For{$i = 1$ to $B$}
+            \State $\mathbf{M}_{|\mathbb{B}|l+i,\ |\mathbb{B}|l+i} \gets 2 \cdot (\mathcal{L}(\theta_{FP}+ \Delta_{l,i},X^{(T}) - \mathcal{L}(\theta_{FP},X^{(T}))$ \Comment{\cref{eq:G_diagonal}}
+        \EndFor
+    \EndFor
+    \For{$l_1 = 1$ to $L$} \Comment{calculate non-diagonal elements}
+        \For{$m_1 = 1$ to $B$}
+            \For{$l_2 = 1$ to $L$}
+                \For{$m_2 = 1$ to $B$}
+                    \If{$\texttt{block}(l_1) \neq \texttt{block}(l_2)$}
+                        \State $\mathbf{M}_{|\mathbb{B}|l_1+m_1,\ |\mathbb{B}|l_2+m_2} \gets 0$
+                    \Else
+                        \State $\mathbf{M}_{|\mathbb{B}|l_1+m_1,\ |\mathbb{B}|l_2+m_2} \gets \mathcal{L}(\theta_{FP}+ \Delta_{l_1,m_1}+ \Delta_{l_2,m_2},X^{(T})$
+                        \Statex \hspace{4.2cm}$+ \mathcal{L}(\theta_{FP},X^{(T})$
+                        \Statex \hspace{4.2cm}$- \mathcal{L}(\theta_{FP}+ \Delta_{l_1,m_1},X^{(T})$
+                        \Statex \hspace{4.2cm}$- \mathcal{L}(\theta_{FP}+ \Delta_{l_2,m_2},X^{(T})$
+                    \EndIf
+                \EndFor
+            \EndFor
+        \EndFor
+    \EndFor
+    \Statex
+    \State $\delta \gets \operatorname*{argmin}_{\delta} \delta^{\top}\mathbf{M}\delta$ \Comment{optimize for the ratio vector in \cref{eq:optimize_delta}}
+    \State \Return $\delta$
+    \EndProcedure
+\end{algorithmic} 
+\end{algorithm}
+
+
+
+
+%\subsection{Important feature maintenance}
+
+\subsection{Hybrid quantization strategy}
+
+%\paragraph{Important information aware reconstruction.}
+Based on the optimal ratio for high-impact parameters determined by our quadratic optimization approach, we divide the parameters in each layer into two groups: high-impact parameters and normal parameters with lower impact and apply different quantization strategies to these two groups. 
+
+Given $\theta_{\mathrm{Q}} = \{ W_{l} \}_{l=1}^{L}$, and for each layer
+$W_{l} = \{W_{l}^{H}, W_{l}^{N}\}$ as the set of high-impact and normal parameters for each layer, respectively.
+% Here $W_{l}^{H}$ contains the high-impact parameters and $W_{l}^{N}$ contains the normal parameters.
+% Given a layer of the full-precision model $\theta_{FP,l}=\{ W_{l}^{(d)} \}_{d=1}^{D}$ denotes a set of hidden dimension in that layer. Let us define A as the set of high impact dimension and B as the set of low-impact dimension within layers. 
+The quantization loss of that layer therefore is defined as:
+\begin{equation}
+    \label{eq:quant_loss}
+\mathcal{L}(\mathsf{Quant}(W_{l}),X^{(T)}) = \mathcal{L}(\mathsf{Quant}_{H}(W_{l}^{H}),X^{(T)}) + \mathcal{L}(\mathsf{Quant}_{N}(W_{l}^{N}),X^{(T)})
+\end{equation}
+where $\mathsf{Quant}_{H}(.)$ and $\mathsf{Quant}_{N}(.)$ respectively denotes the quantizer for the high impact and normal hidden dimensions. 
+For the high impact dimensions, we adopt the AdaRound~\citep{nagel2020up} quantization approach that adapts to data and task loss, which is defined as:
+
+% Given $\theta_{\mathrm{Q}} = \{ W_{l} \}_{l=1}^{L}$, and for each layer
+% $W_{l} = \{W_{l}^{H}, W_{l}^{N}\}$ as the set of parameters for each layer, where $W_{l}^{H}$ contains the high-impact parameters and $W_{l}^{N}$ contains the normal parameters.
+% , we learn the matrix $V_I^{(l)}$ for quantizing the high-impact parameters during the quantization process. To this end, we optimize the reconstruction loss between the output of the quantized model and that of the full-precision model as follows:
+
+% \begin{equation}
+%     \label{eq:adaround_learn}
+%     \textstyle \mathcal{L}(\theta_{\mathrm{Q}}, X^{(T)}) =  \frac{1}{N} \sum_{i=1}^{N} \left\Vert f_{\theta_{\mathrm{FP}}}(x_i) - f_{\theta_{\mathrm{Q}}}(x_i) \right\Vert_F^2
+% \end{equation}
+
+% where $f$ is output of the model of interest and $N=|X^{(T)}|$ is the numbers of training samples. 
+
+
+% In AdaRound~\citep{nagel2020up}, the quantization function for the important weight parameters $W_I^{(l)}$ at $l^{th}$ layer is defined as follows:
+\begin{equation}
+    \mathsf{Quant}_{H}(W_{l}^{H}) = s \times \mathsf{Clip} \left( \left\lfloor \nicefrac{W_{l}^{H}}{s} \right\rfloor + V_{l}^{H}, 0, 2^{b^H} - 1  \right) \quad \text{s.t.: } V_{l}^{H} \in [ 0, 1 ],
+\end{equation}
+
+where $s$ is scale, and $V_{l}^{H}$ is the learnable weight-rounding parameters with the same dimension as $W_{l}^{H}$.
+
+During the optimization (\cref{eq:quant_loss}), the elements of the rounding function $V_{l}^{H}$ are encouraged toward binary values (0 or 1) using a regularization loss term added to the main objective in \cref{eq:quant_loss}:
+\begin{equation}
+\label{reguler}
+\mathcal{L}_{\mathrm{reg}} =  (1- |2V_{l}^{H}-1|^\gamma),
+\end{equation}
+where $\gamma$ is an annealing factor that starts high and decreases during optimization to encourage convergence to binary values~\citep{nagel2020up}. 
+
+For the normal parameters, we adopt learnable weight clipping~\citep{shao2023omniquant} as follows: 
+\begin{equation}
+    \label{eq:omni_quant}
+    \mathsf{Quant}_{N}(W_{l}^{N}) = \mathsf{Clamp}(\lfloor \nicefrac{W_{l}^{N}}{h} \rceil, 0, 2^{b^N}-1), \mathrm{with}\,\, h=\nicefrac{(\alpha\max(W_{l}^{N})-\beta\min(W_{l}^{N} ))}{(2^{b^N}-1)},
+\end{equation} 
+where $\alpha$ and $\beta$ are learnable clipping values for the upper and lower bounds of the weight values.
+
+% For high-impact parameters, we employ AdaRound~\citep{nagel2020up}, which optimizes a learnable weight-rounding matrix that adapts to data and task loss. Since high-impact parameters constitute only a small fraction of the total parameters (determined by our layer-wise optimization), applying the computationally intensive AdaRound technique selectively to these parameters becomes feasible even for large language models. For the remaining normal parameters, which represent the vast majority of weights, we leverage OmniQuant~\citep{shao2023omniquant} as a more efficient quantization strategy. 
+This hybrid approach efficiently allocates computational resources by prioritizing high-impact parameters, greatly reducing overhead while preserving overall model performance.
+
+
+
+% \paragraph{Reconstruction target for high impact parameters.}
+% \label{intra-layer}
+
+% % Besides the using the block-wise reconstruction error as the target for quantization, we also leverage an intermediate target for quantizing the high impact parameters. For these parameters,  
+
+% Previous PTQ works have achieved significant improvements for LLMs~\citep{shao2023omniquant,lin2023awq,xiao2023smoothquant}. However, these existing approaches overlook the high impact parameters independence. During their reconstruction processes, there was lack of optimization for the high impact parameters.  
+
+
+
+% Previous PTQ approaches for LLMs~\citep{shao2023omniquant} often optimize the quantized models by minimizing the block-wise reconstruction error as follow:
+
+% \begin{equation}
+%     \mathcal{L}_{i} = \bigl|\bigl|\mathrm{block}(\hat\theta, \rmX) - \mathrm{block}(\theta, \rmX)  \bigr|\bigr|_F^2
+% \end{equation}
+
+
+
+% In the context of LLMs, the intra-layer dependencies among blocks of sensitive parameters are crucial for effective quantization. By focusing on these dependencies, we encourage the quantization process to accurately minimize not only block-wise reconstruction error but also layer-wise reconstruction error, leading to better performance in low-bit settings.
